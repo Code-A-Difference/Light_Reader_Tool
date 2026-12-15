@@ -6,11 +6,21 @@
     <title>Ultimate Assistive Reading Suite Pro (v4.1)</title>
     
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/opendyslexic@1.0.3/css/opendyslexic.min.css">
-    
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
-
     <style>
+        /* OpenDyslexic by Abbie Gonzalez, SIL Open Font License 1.1 */
+        @font-face {
+            font-family: 'OpenDyslexic';
+            font-weight: 400;
+            font-display: swap;
+            src: url('https://cdn.jsdelivr.net/npm/@fontsource/opendyslexic@5.3.1/files/opendyslexic-latin-400-normal.woff2') format('woff2');
+        }
+        @font-face {
+            font-family: 'OpenDyslexic';
+            font-weight: 700;
+            font-display: swap;
+            src: url('https://cdn.jsdelivr.net/npm/@fontsource/opendyslexic@5.3.1/files/opendyslexic-latin-700-normal.woff2') format('woff2');
+        }
+
         :root {
             --bg-primary: #1a1a24;
             --bg-secondary: #242435;
@@ -18,6 +28,7 @@
             --text-muted: #a4b0be;
             --accent: #00d2d3;
             --accent-hover: #1dd1a1;
+            --on-accent: #0b1320;
             --border: #353b48;
             --spotlight-color: rgba(18, 18, 24, 0.7);
             --transition-speed: 0.3s;
@@ -27,9 +38,10 @@
             --bg-primary: #f5f6fa;
             --bg-secondary: #ffffff;
             --text-main: #2f3542;
-            --text-muted: #747d8c;
-            --accent: #0984e3;
-            --accent-hover: #00cec9;
+            --text-muted: #5f6877;
+            --accent: #0769b5;
+            --accent-hover: #05508a;
+            --on-accent: #ffffff;
             --border: #ced6e0;
             --spotlight-color: rgba(255, 255, 255, 0.75);
         }
@@ -112,7 +124,7 @@
         /* Inputs & Buttons Customization */
         .btn {
             background-color: var(--accent);
-            color: #fff;
+            color: var(--on-accent);
             border: none;
             padding: 10px 15px;
             border-radius: 8px;
@@ -326,22 +338,51 @@
             text-align: center;
             transition: all 0.3s ease;
         }
+
+        .file-status { font-size: 0.85rem; margin: 0; overflow-wrap: anywhere; }
+        .file-status.bad { color: #ff9f9f; font-weight: bold; }
+        body.light-theme .file-status.bad { color: #b03a2e; }
+        :focus-visible { outline: 3px solid #f1c40f; outline-offset: 2px; }
+        body.light-theme :focus-visible { outline-color: #05508a; }
+        .dropzone:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+        .readable-content:focus-visible { outline: none; }
+        .settings-toggle { display: none; }
+
+        /* Phones: settings on top, text underneath at full width. */
+        @media (max-width: 800px) {
+            body { height: 100dvh; }
+            .workspace { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: 100dvh; }
+            .sidebar { max-height: 45vh; max-height: 45dvh; padding: 12px 16px; border-right: none; border-bottom: 1px solid var(--border); }
+            .sidebar.closed > :not(.settings-toggle) { display: none; }
+            .settings-toggle { display: flex; flex-shrink: 0; min-height: 44px; }
+            .reading-area { padding: 16px; min-height: 0; }
+            .readable-content { margin: 10px auto; overflow-wrap: anywhere; }
+            .spotlight-mask { left: 0; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+            .reading-area { scroll-behavior: auto; }
+        }
     </style>
 </head>
 <body>
 
 <div class="workspace">
     
-    <aside class="sidebar">
+    <aside class="sidebar" id="sidebar">
+        <button class="btn settings-toggle" id="settings-toggle" aria-expanded="true" onclick="toggleSettings()">Hide settings</button>
         <h2><i class="fa-solid fa-wand-magic-sparkles"></i> Reader Settings</h2>
 
         <div class="control-section">
             <h3><i class="fa-solid fa-file-import"></i> Upload Document</h3>
             <div class="dropzone">
                 <i class="fa-solid fa-cloud-arrow-up fa-2x" style="color: var(--accent);"></i>
-                <p style="font-size: 0.85rem; margin: 10px 0 0 0;">Drag & drop <strong>PDF, DOCX, TXT</strong> or click</p>
-                <input type="file" id="file-uploader" accept=".txt,.pdf">
+                <p style="font-size: 0.85rem; margin: 10px 0 0 0;">Drag & drop <strong>PDF or TXT</strong> or click</p>
+                <input type="file" id="file-uploader" accept=".txt,.pdf" aria-label="Choose a PDF or TXT file" aria-describedby="file-status">
             </div>
+            <p class="file-status" id="file-status" role="status">Your text is saved in this browser only.</p>
+            <button class="btn btn-secondary" onclick="clearText()">Clear text</button>
         </div>
 
         <div class="control-section">
@@ -419,7 +460,7 @@
             <h1>Welcome to Your Assistive Workspace</h1>
             <p><strong>💡 Interactive Mode Enabled:</strong> You can edit, copy, paste, or type directly into this page at any time.</p>
             <hr style="border: 0; border-top: 1px solid var(--border); margin: 25px 0;">
-            <p>Double click on this paragraph to choose it as your reading starting point. When you do, a visual cursor indicator will appear on its left boundary. Clicking the "Speak from Cursor" play button will begin playing audio from that paragraph instead of starting over from page one!</p>
+            <p>Double click on this paragraph to choose it as your reading starting point. When you do, a visual cursor indicator will appear on its left boundary. Clicking "Restart from Cursor" will begin playing audio from that paragraph instead of starting over from page one!</p>
             <p>This layout operates entirely within your browser locally. You can drop very large files inside the uploader to test the spotlight's coverage. The black dim overlay remains consistent all the way to the bottom of long chapters and textbooks.</p>
             <p>Adjust font size and toggle background themes to your liking. Happy reading!</p>
         </article>
@@ -428,8 +469,14 @@
 </div>
 
 <script>
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
-    
+    // The PDF reader is only fetched when a PDF is opened, so everything else works without it.
+    const PDF_JS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/';
+    async function loadPdfReader() {
+        const pdfjsLib = await import(PDF_JS + 'pdf.min.mjs');
+        pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_JS + 'pdf.worker.min.mjs';
+        return pdfjsLib;
+    }
+
     const readingArea = document.getElementById('reading-area');
     const spotlight = document.getElementById('spotlight');
     const textContainer = document.getElementById('readable-content');
@@ -492,14 +539,20 @@
             activeSpeakingTarget = paragraphNode;
             paragraphNode.classList.add('reading-target-active');
             
-            const snippetText = paragraphNode.textContent.substring(0, 30) + '...';
-            markerDisplay.innerHTML = `<i class="fa-solid fa-location-dot" style="color: var(--accent); animation: bounce 1s infinite alternate"></i> Cursor Set: <strong>"${snippetText}"</strong>`;
+            const snippet = document.createElement('strong');
+            snippet.textContent = `"${paragraphNode.textContent.substring(0, 30)}..."`;
+            markerDisplay.innerHTML = `<i class="fa-solid fa-location-dot" style="color: var(--accent);"></i> Cursor Set: `;
+            markerDisplay.append(snippet);
         }
     });
 
     // --- Typography Controls ---
     document.getElementById('font-family-select').addEventListener('change', (e) => {
         textContainer.className = `readable-content ${e.target.value}`;
+        if (e.target.value === 'dyslexic' && document.fonts) {
+            document.fonts.load('16px OpenDyslexic').then(faces => { if (!faces.length) throw 0; })
+                .catch(() => showStatus("OpenDyslexic could not be downloaded, so a standard font is shown. Check your connection and choose it again.", true));
+        }
     });
 
     function adjustTextSize(amount) {
@@ -509,6 +562,13 @@
         textContainer.style.fontSize = `${currentFontSize}px`;
     }
 
+    function toggleSettings() {
+        const closed = document.getElementById('sidebar').classList.toggle('closed');
+        const btn = document.getElementById('settings-toggle');
+        btn.setAttribute('aria-expanded', String(!closed));
+        btn.textContent = closed ? 'Show settings' : 'Hide settings';
+    }
+
     // --- Themes ---
     function toggleTheme() {
         document.body.classList.toggle('light-theme');
@@ -516,42 +576,121 @@
     }
 
     // --- File Readers & Parser Imports ---
-    uploader.addEventListener('change', async (e) => {
-        const file = e.target.files[0];
+    const fileStatus = document.getElementById('file-status');
+    function showStatus(text, bad) {
+        fileStatus.textContent = text;
+        fileStatus.classList.toggle('bad', !!bad);
+    }
+
+    // Puts text on the page as plain text, so nothing inside a file can run or be lost as HTML.
+    function showBlocks(blocks) {
+        textContainer.replaceChildren(...blocks.map(block => {
+            const el = document.createElement(block.tag === 'h1' ? 'h1' : 'p');
+            if (block.text) el.textContent = block.text;
+            else el.append(document.createElement('br')); // keeps an empty line you can type on
+            return el;
+        }));
+        activeSpeakingTarget = null;
+        markerDisplay.innerHTML = `<i class="fa-solid fa-circle-info"></i> Double-click any line on screen to place voice starting cursor.`;
+    }
+
+    // --- Remembering the text in this browser ---
+    const TEXT_STORE = 'spotlight-reader-text';
+    let saveTimer = null;
+
+    function readBlocks() {
+        const blocks = [];
+        textContainer.childNodes.forEach(node => {
+            const tag = /^H\d$/.test(node.nodeName) ? 'h1' : 'p';
+            const text = node.nodeType === Node.ELEMENT_NODE ? node.innerText : node.textContent;
+            text.split('\n').forEach(line => { if (line.trim()) blocks.push({ tag, text: line.trim() }); });
+        });
+        return blocks;
+    }
+
+    function saveText() {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        try {
+            localStorage.setItem(TEXT_STORE, JSON.stringify(readBlocks()));
+            return true;
+        } catch (err) {
+            showStatus("This text is too long for this browser to save. It will be gone when you close the page.", true);
+            return false;
+        }
+    }
+
+    textContainer.addEventListener('input', () => {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveText, 500);
+    });
+    window.addEventListener('pagehide', () => { if (saveTimer) saveText(); });
+
+    function clearText() {
+        if (!confirm("Clear all the text on the page? This cannot be undone.")) return;
+        if (synth) synth.cancel();
+        updateAudioButton(false);
+        showBlocks([{ tag: 'p', text: '' }]);
+        saveText();
+        showStatus("Text cleared.");
+        textContainer.focus();
+    }
+
+    try {
+        const saved = JSON.parse(localStorage.getItem(TEXT_STORE));
+        if (Array.isArray(saved)) showBlocks(saved.length ? saved : [{ tag: 'p', text: '' }]);
+    } catch (err) { /* nothing saved, or storage is turned off */ }
+
+    document.execCommand('defaultParagraphSeparator', false, 'p'); // typed lines can then be read aloud
+
+    uploader.addEventListener('change', async () => {
+        const file = uploader.files[0];
         if (!file) return;
+        const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+        const isText = /\.txt$/i.test(file.name);
 
-        textContainer.innerHTML = `<h1>${file.name}</h1><p>Extracting text, please wait...</p>`;
+        // The text on the page stays until the new file has been read.
+        if (!isPdf && !isText) {
+            showStatus(`"${file.name}" cannot be opened. Choose a PDF or TXT file, or copy the text and paste it into the page.`, true);
+            uploader.value = '';
+            return;
+        }
 
-        if (file.type === "application/pdf") {
-            try {
-                const arrayBuffer = await file.arrayBuffer();
-                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-                let fullText = `<h1>${file.name}</h1>`;
-                
+        showStatus(`Opening "${file.name}"...`);
+        let pdfjsLib = null;
+        try {
+            let lines = [];
+            if (isPdf) {
+                pdfjsLib = await loadPdfReader();
+                const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
                 for (let i = 1; i <= pdf.numPages; i++) {
                     const page = await pdf.getPage(i);
                     const textContent = await page.getTextContent();
-                    const pageText = textContent.items.map(item => item.str).join(' ');
-                    fullText += `<p>${pageText}</p>`;
+                    lines.push(textContent.items.map(item => item.str).join(' '));
                 }
-                textContainer.innerHTML = fullText;
-                activeSpeakingTarget = null;
-                markerDisplay.innerHTML = `<i class="fa-solid fa-circle-info"></i> Double-click any line on screen to place voice starting cursor.`;
-            } catch (err) {
-                alert("Failed to read PDF text natively. Ensure file isn't scanned or locked.");
-                console.error(err);
+            } else {
+                lines = (await file.text()).split('\n');
             }
-        } else if (file.name.endsWith('.txt')) {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const text = e.target.result;
-                textContainer.innerHTML = `<h1>${file.name}</h1>` + text.split('\n').map(p => p.trim() ? `<p>${p}</p>` : '').join('');
-                activeSpeakingTarget = null;
-                markerDisplay.innerHTML = `<i class="fa-solid fa-circle-info"></i> Double-click any line on screen to place voice starting cursor.`;
-            };
-            reader.readAsText(file);
-        } else {
-            alert("This format requires custom parsing. Currently supported: .txt and copy-pasteable .pdf structures.");
+            lines = lines.map(line => line.trim()).filter(Boolean);
+            if (!lines.length) {
+                showStatus(isPdf
+                    ? `No text was found in "${file.name}". It may be a scan (a picture of the page). Your old text is still here.`
+                    : `"${file.name}" is empty. Your old text is still here.`, true);
+                return;
+            }
+            if (synth) synth.cancel();
+            updateAudioButton(false);
+            showBlocks([{ tag: 'h1', text: file.name }, ...lines.map(text => ({ tag: 'p', text }))]);
+            if (saveText()) showStatus(`Opened "${file.name}".`);
+        } catch (err) {
+            console.warn(err);
+            showStatus(isPdf && !pdfjsLib
+                ? "The PDF reader could not be downloaded. Check your connection and try again. TXT files still work."
+                : err && err.name === 'PasswordException'
+                    ? `"${file.name}" is locked with a password. Save a copy without the password, then open that.`
+                    : `"${file.name}" could not be read. Try another copy of the file. Your old text is still here.`, true);
+        } finally {
+            uploader.value = ''; // lets you choose the same file again
         }
     });
 
@@ -562,7 +701,7 @@
     function populateVoices() {
         if (!synth) return;
         voices = synth.getVoices();
-        voiceSelect.innerHTML = voices.map((v, i) => `<option value="${i}">${v.name} (${v.lang})</option>`).join('');
+        voiceSelect.replaceChildren(...voices.map((v, i) => new Option(`${v.name} (${v.lang})`, i)));
     }
     populateVoices();
     if (synth && synth.onvoiceschanged !== undefined) {
@@ -665,7 +804,10 @@
                     const currentWord = rawText.substring(localOffset, endOfWord);
                     const after = rawText.substring(endOfWord);
 
-                    targetNode.innerHTML = `${before}<span class="word-highlight">${currentWord}</span>${after}`;
+                    const highlight = document.createElement('span');
+                    highlight.className = 'word-highlight';
+                    highlight.textContent = currentWord;
+                    targetNode.replaceChildren(before, highlight, after);
                 }
             };
             
